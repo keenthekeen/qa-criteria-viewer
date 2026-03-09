@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA Criteria Viewer</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/marked@9/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --topbar-h: 56px;
+      --sidebar-w: 260px;
+      --accent: #1a73e8;
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #e0e0e0;
+      --text: #202124;
+      --text-muted: #5f6368;
+      --search-bg: #f1f3f4;
+    }
+
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* ── TOP BAR ── */
+    #topbar {
+      height: var(--topbar-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 100;
+      overflow-x: auto;
+      position: relative;
+    }
+
+    #topbar h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+
+    .fw-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+      background: var(--search-bg);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .fw-tab:hover { filter: brightness(0.95); }
+    .fw-tab.active {
+      color: #fff;
+      border-color: transparent;
+    }
+    .fw-tab .lang-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.25);
+      color: inherit;
+      line-height: 1.4;
+    }
+    .fw-tab:not(.active) .lang-badge {
+      background: rgba(0,0,0,0.08);
+      color: var(--text-muted);
+    }
+
+    .search-wrap {
+      flex: 1;
+      min-width: 140px;
+      max-width: 340px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .search-wrap input {
+      width: 100%;
+      padding: 7px 12px 7px 34px;
+      border-radius: 20px;
+      border: none;
+      background: var(--search-bg);
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%235f6368' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: 10px center;
+    }
+    .search-wrap input:focus { box-shadow: 0 0 0 2px rgba(26,115,232,0.3); }
+
+    /* ── MENU TOGGLE BUTTON ── */
+    #menu-toggle {
+      display: none;
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 8px;
+      margin-left: 8px;
+      color: var(--text-muted);
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    #menu-toggle svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    /* ── MAIN CONTAINER (below topbar) ── */
+    #main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── LEFT SIDEBAR ── */
+    #sidebar {
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #sidebar:not(.visible) {
+      display: none;
+    }
+    #sidebar.visible {
+      display: flex;
+    }
+
+    .sidebar-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      padding: 12px 12px 8px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      z-index: 10;
+    }
+
+    .jump-pill {
+      display: block;
+      width: 100%;
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 12.5px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      transition: all 0.12s;
+      user-select: none;
+      border-left: 3px solid transparent;
+      font-weight: 500;
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.4;
+    }
+    .jump-pill:hover {
+      background: var(--search-bg);
+    }
+    .jump-pill.active {
+      color: #fff;
+      background: var(--accent);
+      border-left-color: var(--accent);
+    }
+
+    #sidebar::-webkit-scrollbar { width: 6px; }
+    #sidebar::-webkit-scrollbar-track { background: transparent; }
+    #sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .sidebar-disclaimer {
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      margin-top: auto;
+      flex-shrink: 0;
+      background: var(--bg);
+      line-height: 1.5;
+      text-align: center;
+    }
+    .sidebar-disclaimer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .sidebar-disclaimer a:hover {
+      text-decoration: underline;
+    }
+
+    /* ── MAIN CONTENT AREA ── */
+    #main {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 24px max(16px, calc((100% - 1200px) / 2));
+      scroll-behavior: smooth;
+    }
+
+    #main::-webkit-scrollbar { width: 6px; }
+    #main::-webkit-scrollbar-track { background: transparent; }
+    #main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── FRAMEWORK HEADER ── */
+    .fw-header {
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .fw-header h2 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+    .fw-header .fw-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* ── SECTION BLOCKS ── */
+    .section-block {
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+      scroll-margin-top: 12px;
+    }
+
+    /* ── MARKDOWN CONTENT ── */
+    .md-body { font-size: 14.5px; line-height: 1.7; color: var(--text); }
+    .md-body h1 { font-size: 20px; margin: 0 0 16px; font-weight: 700; }
+    .md-body h2 { font-size: 17px; margin: 20px 0 12px; font-weight: 700; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .md-body h3 { font-size: 15px; margin: 16px 0 8px; font-weight: 600; }
+    .md-body h4 { font-size: 14px; margin: 12px 0 6px; font-weight: 600; color: var(--text-muted); }
+    .md-body p { margin: 0 0 12px; }
+    .md-body ul, .md-body ol { margin: 0 0 12px 22px; }
+    .md-body li { margin-bottom: 4px; }
+    .md-body strong { font-weight: 600; }
+    .md-body em { font-style: italic; }
+    .md-body blockquote {
+      border-left: 3px solid var(--border);
+      padding: 8px 16px;
+      margin: 12px 0;
+      background: var(--bg);
+      border-radius: 0 4px 4px 0;
+      color: var(--text-muted);
+    }
+    .md-body hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    .md-body a { color: var(--accent); text-decoration: none; }
+    .md-body a:hover { text-decoration: underline; }
+    .md-body table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    .md-body th {
+      background: var(--bg);
+      font-weight: 600;
+      text-align: left;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+    }
+    .md-body td {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .md-body tr:nth-child(even) td { background: #fafafa; }
+    .md-body code {
+      background: var(--bg);
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-family: 'Consolas', monospace;
+      font-size: 13px;
+    }
+    .md-body pre {
+      background: var(--bg);
+      padding: 12px 16px;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    .md-body pre code { background: none; padding: 0; }
+
+    /* ── SEARCH RESULTS ── */
+    #search-results { padding: 0; }
+    .search-fw-group { margin-bottom: 24px; }
+    .search-fw-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .search-fw-label .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .search-result-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .search-result-item:hover { border-color: var(--accent); box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+    .search-result-item .sec-title { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+    .search-result-item .sec-snippet { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+    .search-result-item mark { background: #fff3cd; color: inherit; border-radius: 2px; padding: 0 1px; }
+    .no-results { color: var(--text-muted); font-size: 14px; padding: 32px 0; text-align: center; }
+
+    /* ── PRINT ── */
+    @media print {
+      #topbar, #sidebar { display: none !important; }
+      #main { padding: 0; overflow: visible; height: auto; }
+      body { overflow: visible; height: auto; }
+      #app { height: auto; }
+      #main-container { display: block; overflow: visible; }
+      .section-block { break-inside: avoid; border: none; padding: 12px 0; }
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      :root {
+        --sidebar-w: 200px;
+      }
+
+      #menu-toggle {
+        display: flex;
+      }
+
+      #sidebar {
+        position: fixed;
+        top: var(--topbar-h);
+        left: 0;
+        bottom: 0;
+        width: var(--sidebar-w);
+        z-index: 99;
+        box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12);
+        display: none !important;
+      }
+      #sidebar.open {
+        display: flex !important;
+      }
+      #sidebar.visible:not(.open) {
+        display: none !important;
+      }
+
+      #main-container {
+        position: relative;
+      }
+
+      #main {
+        padding: 24px 16px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      :root {
+        --topbar-h: 48px;
+        --sidebar-w: 220px;
+      }
+
+      #topbar h1 {
+        font-size: 14px;
+      }
+
+      .fw-tab {
+        font-size: 12px;
+        padding: 5px 10px;
+      }
+
+      .search-wrap {
+        max-width: 200px;
+        min-width: 100px;
+      }
+
+      .search-wrap input {
+        font-size: 12px;
+        padding: 6px 10px 6px 30px;
+        background-size: 14px;
+      }
+
+      #main {
+        padding: 16px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <button id="menu-toggle" @click="toggleSidebar" :title="sidebarOpen ? 'Close menu' : 'Open menu'">
+      <svg viewBox="0 0 24 24" v-if="!sidebarOpen">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+      <svg viewBox="0 0 24 24" v-else>
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <h1>QA Criteria</h1>
+    <button
+      v-for="fw in CRITERIA_DATA"
+      :key="fw.id"
+      class="fw-tab"
+      :class="{ active: activeFrameworkId === fw.id && !searchQuery }"
+      :style="activeFrameworkId === fw.id && !searchQuery
+        ? { background: fw.color, borderColor: fw.color }
+        : { borderColor: fw.color + '44' }"
+      @click="selectFramework(fw.id)"
+    >
+      {{ fw.shortTitle }}
+      <span class="lang-badge">{{ fw.language.toUpperCase() }}</span>
+    </button>
+    <div class="search-wrap">
+      <input
+        type="search"
+        placeholder="Search all criteria…"
+        v-model="searchQuery"
+        @input="onSearch"
+      />
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <div id="main-container">
+    <!-- LEFT SIDEBAR (sections navigation) -->
+    <div id="sidebar" :class="{ visible: !searchQuery && activeFramework, open: sidebarOpen }">
+      <div style="flex: 1; overflow-y: auto;">
+        <div class="sidebar-title">{{ activeFramework?.shortTitle }} Sections</div>
+        <button
+          v-for="sec in activeFramework?.sections"
+          :key="sec.id"
+          class="jump-pill"
+          :class="{ active: activeSectionId === sec.id }"
+          @click="jumpTo(sec.id)"
+          :title="sec.title"
+        >
+          {{ shortLabel(sec.title) }}
+        </button>
+      </div>
+      <div class="sidebar-disclaimer" @click.stop>
+        ⚠️ <strong>AI-Generated Content:</strong><br>
+        Double-check with original documents
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div id="main" ref="mainEl">
+      <!-- SEARCH RESULTS -->
+      <div id="search-results" v-if="searchQuery">
+        <template v-if="searchResults.length > 0">
+          <div
+            class="search-fw-group"
+            v-for="group in searchResults"
+            :key="group.fw.id"
+          >
+            <div class="search-fw-label">
+              <span class="dot" :style="{ background: group.fw.color }"></span>
+              {{ group.fw.shortTitle }}
+            </div>
+            <div
+              class="search-result-item"
+              v-for="item in group.items"
+              :key="item.section.id"
+              @click="goToResult(group.fw.id, item.section.id)"
+            >
+              <div class="sec-title" v-html="highlight(item.section.title, searchQuery)"></div>
+              <div class="sec-snippet" v-html="item.snippet"></div>
+            </div>
+          </div>
+        </template>
+        <div class="no-results" v-else>
+          No results for <strong>{{ searchQuery }}</strong>
+        </div>
+      </div>
+
+      <!-- FRAMEWORK CONTENT -->
+      <div v-else-if="activeFramework">
+        <div class="fw-header" :style="{ borderColor: activeFramework.color }">
+          <h2>{{ activeFramework.title }}</h2>
+          <div class="fw-desc">{{ activeFramework.description }}</div>
+        </div>
+        <div
+          class="section-block"
+          v-for="sec in activeFramework.sections"
+          :key="sec.id"
+          :id="sec.id"
+          :ref="el => registerSection(sec.id, el)"
+        >
+          <div class="md-body" v-html="renderMd(sec.content)"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="content.js"></script>
+<script>
+const { createApp, ref, computed, nextTick, onMounted, onBeforeUnmount } = Vue;
+
+createApp({
+  setup() {
+    const activeFrameworkId = ref(CRITERIA_DATA[0]?.id ?? '');
+    const activeSectionId = ref('');
+    const searchQuery = ref('');
+    const mainEl = ref(null);
+    const sidebarOpen = ref(false);
+    const sectionEls = {};
+    let scrollObserver = null;
+
+    const activeFramework = computed(() =>
+      CRITERIA_DATA.find(f => f.id === activeFrameworkId.value) ?? null
+    );
+
+    // ── Markdown rendering
+    function renderMd(content) {
+      return marked.parse(content, { breaks: false, gfm: true });
+    }
+
+    // ── Section title short label
+    function shortLabel(title) {
+      return title.replace(/^#+\s*/, '').replace(/\([\w\s]+\)$/, '').trim();
+    }
+
+    // ── Toggle sidebar on small screens
+    function toggleSidebar() {
+      sidebarOpen.value = !sidebarOpen.value;
+    }
+
+    function closeSidebarOnMobile() {
+      if (window.innerWidth <= 900) {
+        sidebarOpen.value = false;
+      }
+    }
+
+    // ── Framework selection
+    function selectFramework(id) {
+      searchQuery.value = '';
+      activeFrameworkId.value = id;
+      closeSidebarOnMobile();
+      nextTick(() => {
+        const fw = CRITERIA_DATA.find(f => f.id === id);
+        if (fw?.sections?.length) {
+          activeSectionId.value = fw.sections[0].id;
+          if (mainEl.value) mainEl.value.scrollTop = 0;
+        }
+        setupScrollObserver();
+        updateHash();
+      });
+    }
+
+    // ── Jump to section
+    function jumpTo(sectionId) {
+      activeSectionId.value = sectionId;
+      closeSidebarOnMobile();
+      const el = sectionEls[sectionId];
+      if (!el || !mainEl.value) return;
+
+      const targetTop = el.offsetTop - 20;
+      mainEl.value.scrollTo({ top: targetTop, behavior: 'smooth' });
+      updateHash();
+    }
+
+    // ── Go to search result
+    function goToResult(fwId, sectionId) {
+      searchQuery.value = '';
+      activeFrameworkId.value = fwId;
+      nextTick(() => {
+        activeSectionId.value = sectionId;
+        setupScrollObserver();
+        nextTick(() => jumpTo(sectionId));
+      });
+    }
+
+    // ── Register section elements
+    function registerSection(id, el) {
+      if (el) {
+        sectionEls[id] = el;
+      }
+    }
+
+    // ── Setup scroll observer
+    function setupScrollObserver() {
+      if (scrollObserver) scrollObserver.disconnect();
+
+      const mainContainer = mainEl.value;
+      if (!mainContainer || !activeFramework.value) return;
+
+      scrollObserver = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              activeSectionId.value = entry.target.id;
+            }
+          });
+        },
+        {
+          root: mainContainer,
+          rootMargin: '-30% 0px -60% 0px',
+          threshold: 0
+        }
+      );
+
+      activeFramework.value.sections.forEach(sec => {
+        const el = sectionEls[sec.id];
+        if (el) scrollObserver.observe(el);
+      });
+    }
+
+    // ── Search
+    const searchResults = computed(() => {
+      const q = searchQuery.value.trim().toLowerCase();
+      if (!q) return [];
+      const results = [];
+      CRITERIA_DATA.forEach(fw => {
+        const items = [];
+        fw.sections.forEach(sec => {
+          const titleMatch = sec.title.toLowerCase().includes(q);
+          const contentMatch = sec.content.toLowerCase().includes(q);
+          if (titleMatch || contentMatch) {
+            items.push({ section: sec, snippet: makeSnippet(sec.content, q) });
+          }
+        });
+        if (items.length) results.push({ fw, items });
+      });
+      return results;
+    });
+
+    function onSearch() {
+      // searchResults is computed, updates automatically
+    }
+
+    function makeSnippet(content, query) {
+      const plain = content
+        .replace(/#{1,6}\s*/g, '')
+        .replace(/\*{1,2}([^*]+)\*{1,2}/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/`{1,3}[^`]*`{1,3}/g, '')
+        .replace(/\|[^\n]+/g, '')
+        .replace(/\n+/g, ' ')
+        .trim();
+
+      const idx = plain.toLowerCase().indexOf(query);
+      if (idx === -1) return plain.slice(0, 150) + '…';
+      const start = Math.max(0, idx - 80);
+      const end = Math.min(plain.length, idx + query.length + 120);
+      let snippet = (start > 0 ? '…' : '') + plain.slice(start, end) + (end < plain.length ? '…' : '');
+      return highlight(snippet, query);
+    }
+
+    function highlight(text, query) {
+      if (!query) return text;
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return text.replace(new RegExp(`(${escaped})`, 'gi'), '<mark>$1</mark>');
+    }
+
+    // ── URL hash routing
+    function updateHash() {
+      const fw = activeFrameworkId.value;
+      const sec = activeSectionId.value;
+      history.replaceState(null, '', `#${fw}/${sec}`);
+    }
+
+    function readHash() {
+      const hash = location.hash.slice(1);
+      if (!hash) return;
+      const [fwId, secId] = hash.split('/');
+      const fw = CRITERIA_DATA.find(f => f.id === fwId);
+      if (!fw) return;
+      activeFrameworkId.value = fwId;
+      if (secId && fw.sections.find(s => s.id === secId)) {
+        activeSectionId.value = secId;
+        nextTick(() => {
+          setupScrollObserver();
+          nextTick(() => jumpTo(secId));
+        });
+      } else {
+        activeSectionId.value = fw.sections[0]?.id ?? '';
+        nextTick(() => setupScrollObserver());
+      }
+    }
+
+    onMounted(() => {
+      if (CRITERIA_DATA.length) {
+        const fw = CRITERIA_DATA[0];
+        activeFrameworkId.value = fw.id;
+        activeSectionId.value = fw.sections[0]?.id ?? '';
+        nextTick(() => {
+          readHash();
+          setupScrollObserver();
+        });
+      }
+    });
+
+    onBeforeUnmount(() => {
+      if (scrollObserver) scrollObserver.disconnect();
+    });
+
+    return {
+      CRITERIA_DATA,
+      activeFrameworkId,
+      activeSectionId,
+      activeFramework,
+      searchQuery,
+      searchResults,
+      mainEl,
+      sidebarOpen,
+      renderMd,
+      shortLabel,
+      selectFramework,
+      jumpTo,
+      goToResult,
+      registerSection,
+      toggleSidebar,
+      closeSidebarOnMobile,
+      onSearch,
+      highlight,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
