@@ -290,6 +290,16 @@
       color: var(--text-muted);
     }
     .md-body hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    /* WFME: blockquotes are คำแนะนำ (Guidance) callouts, distinct from Key Questions */
+    .fw-wfme blockquote {
+      border-left: 3px solid #db4437;
+      padding: 10px 16px;
+      margin: 8px 0 20px;
+      background: rgba(219, 68, 55, 0.05);
+      border-radius: 0 6px 6px 0;
+      color: var(--text);
+    }
+    .fw-wfme blockquote > p:first-child > strong:first-child { color: #b03028; }
     .md-body a { color: var(--accent); text-decoration: none; }
     .md-body a:hover { text-decoration: underline; }
     .md-body table {
@@ -540,7 +550,7 @@
           :id="sec.id"
           :ref="el => registerSection(sec.id, el)"
         >
-          <div class="md-body" v-html="renderMd(sec.content)"></div>
+          <div class="md-body" :class="'fw-' + activeFramework.id" v-html="renderMd(sec.content)"></div>
         </div>
       </div>
     </div>
